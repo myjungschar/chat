@@ -14579,6 +14579,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
       p.textContent = query ? 'Nichts gefunden.' : 'Hier gibt es für dich nichts zu sehen.'
       el.appendChild(p)
     }
+    // Genau über die echte Liste legen (über ihr kann noch anderes im Bereich stehen, z. B. der Geburtstags-Hinweis)
+    el.style.top = list.offsetTop + 'px'
+    el.style.left = list.offsetLeft + 'px'
+    el.style.width = list.offsetWidth + 'px'
+    el.style.height = list.offsetHeight + 'px'
+    el.style.margin = '0'
     el.scrollTop = 0
     list.after(el)
     return el
@@ -14663,6 +14669,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
   const update = () => {
     const more = list.scrollHeight - list.scrollTop - list.clientHeight > 4
     wrap.classList.toggle('has-more', more)
+    wrap.classList.toggle('has-above', list.scrollTop > 4)
   }
   list.addEventListener('scroll', update, { passive: true })
   window.addEventListener('resize', update)

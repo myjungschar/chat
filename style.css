@@ -7477,3 +7477,23 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
     overflow: hidden;
   }
 }
+
+/* ===== v2.0.20: Chatliste: auch oben ein weicher Übergang, sobald man nach unten gescrollt hat ===== */
+@media (max-width: 899.98px) {
+  #list-bereich .list-scroll::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 28px;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(to top, transparent, var(--bg-panel));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  #list-bereich .list-scroll.has-above::before {
+    opacity: 1;
+  }
+}
