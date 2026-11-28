@@ -14567,7 +14567,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     // Die Kennung (id) bleibt am Abbild, damit es genauso gestaltet wird wie die echte Liste; es lebt nur während des Wischens
     const el = list.cloneNode(true)
     el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'))
-    el.classList.add('chat-list-preview')
+    el.classList.add('chat-list-swipe-ghost')
     el.style.transform = ''
     el.style.transition = 'none'
     const searchEl = document.getElementById('chat-search')

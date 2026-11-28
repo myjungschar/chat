@@ -7446,9 +7446,9 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   .birthday-emoji-inner { animation: none; }
 }
 
-/* Abbild der Nachbar-Liste beim Wischen zwischen den Reitern */
+/* Abbild der Nachbar-Liste beim Wischen zwischen den Reitern (nicht zu verwechseln mit .chat-list-preview = Vorschautext eines Chats) */
 #list-scroll { position: relative; overflow: hidden; }
-.chat-list-preview {
+.chat-list-swipe-ghost {
   position: absolute !important;
   top: 0;
   left: 0;
