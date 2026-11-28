@@ -14065,15 +14065,8 @@ let deferredInstallPrompt = null                       // Chrome/Edge/Android: d
 // Als installierte App gibt es keinen "Neu laden"-Knopf des Browsers: dieser Eintrag in den Einstellungen lädt die Seite neu
 // (holt dabei auch eine neue Version der App, falls es eine gibt)
 function reloadApp() {
-  // Kein location.reload(): Nach einem echten "Neu laden" misst der Browser auf manchen Handys die Fensterhöhe falsch (unten
-  // abgeschnitten, bis man das Handy dreht). Ein frischer Aufruf mit Zeitstempel verhält sich wie ein normaler Start der App.
-  try {
-    const url = new URL(location.href)
-    url.searchParams.set('_r', String(Date.now()))
-    location.replace(url.href)
-  } catch (e) {
-    location.reload()
-  }
+  // Dasselbe wie "Neu laden" im Browser (Strg+R). Die richtige Fensterhöhe sorgt das CSS (Seite hängt fest am sichtbaren Bereich).
+  location.reload()
 }
 
 function isStandaloneApp() {

@@ -7458,3 +7458,22 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   overflow: hidden !important;
   will-change: transform;
 }
+
+/* ===== v2.0.19: Handy: Seite hängt fest am sichtbaren Bereich (gegen "unten abgeschnitten" nach Neu laden) =====
+   Bisher bekam die Seite ihre Höhe als Zahl (100dvh / gemessen). Direkt nach dem Neuladen stimmt die manchmal nicht, und unten fehlt
+   ein Stück, bis man das Handy dreht. Eine fest verankerte Seite (oben 0, unten 0) hat dagegen immer genau die Größe des sichtbaren
+   Bereichs, auch wenn der Browser die Zahl falsch meldet. */
+@media (max-width: 899.98px) {
+  html { height: 100%; overflow: hidden; }
+  body {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
