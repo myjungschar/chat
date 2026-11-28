@@ -14534,6 +14534,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
   if (!area || !list) return
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const SLIDE_MS = reduceMotion ? 0 : 200
+  const GAP = 28 // Abstand zwischen zwei Reitern beim Wischen (links und rechts gleich)
   let startX = 0, startY = 0, lastX = 0, lastT = 0, velocity = 0
   let state = 'idle' // idle | pending | drag | scroll | animating
   let preview = null, previewTab = null
@@ -14625,7 +14626,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     }
     if (!target) { setX(list, dx * 0.25, false); return } // kein weiterer Reiter: zäh
     setX(list, dx, false)
-    if (preview) setX(preview, (dx < 0 ? width : -width) + dx, false)
+    if (preview) setX(preview, (dx < 0 ? width + GAP : -(width + GAP)) + dx, false)
   }, { passive: true })
 
   const finish = (e) => {
@@ -14639,12 +14640,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     state = 'animating'
     if (!commit) {
       setX(list, 0, true)
-      if (preview) setX(preview, dx < 0 ? width : -width, true)
+      if (preview) setX(preview, dx < 0 ? width + GAP : -(width + GAP), true)
       setTimeout(reset, SLIDE_MS + 20)
       return
     }
     const dir = dx < 0 ? -1 : 1
-    setX(list, dir * width, true) // aktuelle Liste ganz hinaus ...
+    setX(list, dir * (width + GAP), true) // aktuelle Liste ganz hinaus ...
     setX(preview, 0, true)        // ... und die nächste ganz herein
     setTimeout(() => {
       // Abbild und echte Liste sind gleich: im selben Augenblick tauschen, ohne dass etwas aufblitzt
