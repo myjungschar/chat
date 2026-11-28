@@ -7447,7 +7447,7 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 }
 
 /* Abbild der Nachbar-Liste beim Wischen zwischen den Reitern (nicht zu verwechseln mit .chat-list-preview = Vorschautext eines Chats) */
-#list-scroll { position: relative; overflow: hidden; }
+#list-scroll { position: relative; } /* kein overflow:hidden: die Chatliste ragt absichtlich 9px nach rechts (Platz für die Scroll-Leiste) und würde sonst am Rand abgeschnitten */
 .chat-list-swipe-ghost {
   position: absolute !important;
   top: 0;
@@ -7496,4 +7496,10 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   #list-bereich .list-scroll.has-above::before {
     opacity: 1;
   }
+}
+
+/* Suchfeld: der blaue Rahmen liegt innen, damit er an den Seiten nicht vom Rand abgeschnitten wird */
+.chat-search-wrap input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

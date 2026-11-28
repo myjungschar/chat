@@ -14534,7 +14534,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
   if (!area || !list) return
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const SLIDE_MS = reduceMotion ? 0 : 200
-  const GAP = 28 // Abstand zwischen zwei Reitern beim Wischen (links und rechts gleich)
+  const GAP = 22 // Abstand zwischen zwei Reitern beim Wischen (links und rechts gleich)
   let startX = 0, startY = 0, lastX = 0, lastT = 0, velocity = 0
   let state = 'idle' // idle | pending | drag | scroll | animating
   let preview = null, previewTab = null
