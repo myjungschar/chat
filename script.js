@@ -14065,7 +14065,15 @@ let deferredInstallPrompt = null                       // Chrome/Edge/Android: d
 // Als installierte App gibt es keinen "Neu laden"-Knopf des Browsers: dieser Eintrag in den Einstellungen lädt die Seite neu
 // (holt dabei auch eine neue Version der App, falls es eine gibt)
 function reloadApp() {
-  location.reload()
+  // Kein location.reload(): Nach einem echten "Neu laden" misst der Browser auf manchen Handys die Fensterhöhe falsch (unten
+  // abgeschnitten, bis man das Handy dreht). Ein frischer Aufruf mit Zeitstempel verhält sich wie ein normaler Start der App.
+  try {
+    const url = new URL(location.href)
+    url.searchParams.set('_r', String(Date.now()))
+    location.replace(url.href)
+  } catch (e) {
+    location.reload()
+  }
 }
 
 function isStandaloneApp() {
@@ -14524,8 +14532,9 @@ window.addEventListener('pageshow', updateAppHeight)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateAppHeight() })
 
 // ===== Chatliste: nach links/rechts wischen wechselt den Reiter (Alle Chats, Gruppen, Jungs, Mädels) =====
-// Die Liste folgt dem Finger und rutscht zur Seite; lässt man los, gleitet sie ganz raus und die nächste von der anderen Seite herein.
-// Loslassen vor der Hälfte (und ohne schnellen Schwung): sie federt zurück. Am ersten/letzten Reiter gibt sie nur zäh nach.
+// Der nächste Reiter liegt schon direkt neben dem aktuellen (als Abbild der Liste). Beides folgt dem Finger. Lässt man los, gleitet
+// der neue Reiter ganz herein; vor einem Drittel der Breite (und ohne schnellen Schwung) federt alles zurück. Am ersten/letzten
+// Reiter gibt die Liste nur zäh nach.
 ;(function initChatTabSwipe() {
   const area = document.getElementById('list-scroll')
   const list = document.getElementById('chat-list')
@@ -14534,6 +14543,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
   const SLIDE_MS = reduceMotion ? 0 : 200
   let startX = 0, startY = 0, lastX = 0, lastT = 0, velocity = 0
   let state = 'idle' // idle | pending | drag | scroll | animating
+  let preview = null, previewTab = null
 
   // Reiter, die man gerade sieht (Gäste haben keinen "Gruppen"-Reiter), in der Reihenfolge der Leiste
   const visibleTabs = () => Array.from(document.querySelectorAll('#chat-tabs .chat-tab'))
@@ -14546,11 +14556,42 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     const next = dx < 0 ? idx + 1 : idx - 1
     return next >= 0 && next < order.length ? order[next] : null
   }
-  const setX = (x, animate) => {
-    list.style.transition = animate && SLIDE_MS ? 'transform ' + SLIDE_MS + 'ms ease-out' : 'none'
-    list.style.transform = x === 0 && !animate ? '' : 'translate3d(' + x + 'px,0,0)'
+  const transitionOf = (animate) => animate && SLIDE_MS ? 'transform ' + SLIDE_MS + 'ms ease-out' : 'none'
+  const setX = (el, x, animate) => {
+    el.style.transition = transitionOf(animate)
+    el.style.transform = 'translate3d(' + x + 'px,0,0)'
   }
-  const reset = () => { list.style.transition = ''; list.style.transform = ''; state = 'idle' }
+
+  // Abbild der Liste, wie sie im Nachbar-Reiter aussähe
+  const buildPreview = (tab) => {
+    // Die Kennung (id) bleibt am Abbild, damit es genauso gestaltet wird wie die echte Liste; es lebt nur während des Wischens
+    const el = list.cloneNode(true)
+    el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'))
+    el.classList.add('chat-list-preview')
+    el.style.transform = ''
+    el.style.transition = 'none'
+    const searchEl = document.getElementById('chat-search')
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : ''
+    let visible = 0
+    el.querySelectorAll('.chat-list-item').forEach(li => {
+      const tabs = (li.dataset.tabs || 'alle').split(' ')
+      const show = tabs.includes(tab) && (!query || (li.dataset.name || '').toLowerCase().includes(query))
+      li.style.display = show ? '' : 'none'
+      if (show) visible++
+    })
+    el.querySelectorAll('.chat-empty').forEach(p => { p.style.display = (tab === 'alle' && !query) ? '' : 'none' })
+    if (visible === 0 && !(tab === 'alle' && !query)) {
+      const p = document.createElement('p')
+      p.className = 'chat-empty'
+      p.textContent = query ? 'Nichts gefunden.' : 'Hier gibt es für dich nichts zu sehen.'
+      el.appendChild(p)
+    }
+    el.scrollTop = 0
+    list.after(el)
+    return el
+  }
+  const dropPreview = () => { if (preview) preview.remove(); preview = null; previewTab = null }
+  const reset = () => { dropPreview(); list.style.transition = ''; list.style.transform = ''; state = 'idle' }
 
   area.addEventListener('touchstart', (e) => {
     if (state === 'animating') return
@@ -14576,8 +14617,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     if (now > lastT) velocity = (t.clientX - lastX) / (now - lastT)
     lastX = t.clientX
     lastT = now
-    // Gibt es in diese Richtung keinen Reiter mehr, gibt die Liste nur zäh nach
-    setX(neighbourOf(dx) ? dx : dx * 0.25, false)
+
+    const width = list.offsetWidth || window.innerWidth
+    const target = neighbourOf(dx)
+    if (target !== previewTab) {
+      dropPreview()
+      if (target) { preview = buildPreview(target); previewTab = target }
+    }
+    if (!target) { setX(list, dx * 0.25, false); return } // kein weiterer Reiter: zäh
+    setX(list, dx, false)
+    if (preview) setX(preview, (dx < 0 ? width : -width) + dx, false)
   }, { passive: true })
 
   const finish = (e) => {
@@ -14586,25 +14635,28 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
     const dx = t.clientX - startX
     const width = list.offsetWidth || window.innerWidth
     const target = neighbourOf(dx)
-    const commit = !!target && e.type !== 'touchcancel' && (Math.abs(dx) > width * 0.33 || (Math.abs(velocity) > 0.5 && Math.abs(dx) > 40))
+    const commit = !!target && target === previewTab && e.type !== 'touchcancel' &&
+      (Math.abs(dx) > width * 0.33 || (Math.abs(velocity) > 0.5 && Math.abs(dx) > 40))
+    state = 'animating'
     if (!commit) {
-      state = 'animating'
-      setX(0, true)
+      setX(list, 0, true)
+      if (preview) setX(preview, dx < 0 ? width : -width, true)
       setTimeout(reset, SLIDE_MS + 20)
       return
     }
     const dir = dx < 0 ? -1 : 1
-    state = 'animating'
-    setX(dir * width, true) // ganz zur Seite hinausgleiten
+    setX(list, dir * width, true) // aktuelle Liste ganz hinaus ...
+    setX(preview, 0, true)        // ... und die nächste ganz herein
     setTimeout(() => {
+      // Abbild und echte Liste sind gleich: im selben Augenblick tauschen, ohne dass etwas aufblitzt
       const btn = document.querySelector('.chat-tab[data-tab="' + target + '"]')
-      if (btn) btn.click() // Reiter wechseln, Liste neu filtern
+      dropPreview()
+      if (btn) btn.click()
       list.scrollTop = 0
-      setX(-dir * width, false) // auf der anderen Seite bereitstellen ...
-      void list.offsetWidth
-      setX(0, true) // ... und hereingleiten
-      setTimeout(reset, SLIDE_MS + 20)
-    }, SLIDE_MS)
+      list.style.transition = 'none'
+      list.style.transform = ''
+      state = 'idle'
+    }, SLIDE_MS + 10)
   }
   area.addEventListener('touchend', finish, { passive: true })
   area.addEventListener('touchcancel', finish, { passive: true })
@@ -14872,3 +14924,16 @@ async function openGuestRequestsPane(host) {
   }
   render()
 }
+
+
+// Frischer Start nach "Neu laden": den Zeitstempel wieder aus der Adresse nehmen, nicht an alte Scroll-Stellen springen
+try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual' } catch (e) { /* egal */ }
+try {
+  const cleanUrl = new URL(location.href)
+  if (cleanUrl.searchParams.has('_r')) {
+    cleanUrl.searchParams.delete('_r')
+    history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
+  }
+} catch (e) { /* egal */ }
+window.scrollTo(0, 0)
+;[100, 600, 1500].forEach(ms => setTimeout(() => { window.scrollTo(0, 0); updateAppHeight() }, ms))

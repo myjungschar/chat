@@ -7445,3 +7445,16 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .birthday-emoji-inner { animation: none; }
 }
+
+/* Abbild der Nachbar-Liste beim Wischen zwischen den Reitern */
+#list-scroll { position: relative; overflow: hidden; }
+.chat-list-preview {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden !important;
+  will-change: transform;
+}
