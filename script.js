@@ -14970,7 +14970,7 @@ window.scrollTo(0, 0)
 
 
 // ===== Profilbilder =====
-// Jede Person hat höchstens ein Bild, rund zugeschnitten und auf 256 x 256 Pixel verkleinert (meist 15 bis 30 KB). Es liegt in einem
+// Jede Person hat höchstens ein Bild, quadratisch zugeschnitten und auf 512 x 512 Pixel verkleinert (meist 40 bis 90 KB). Es liegt in einem
 // privaten Speicher ("avatars") unter der eigenen Nutzer-ID und wird beim Ändern überschrieben: der Speicher wächst also nicht.
 // Wer ein Profil sehen darf, sieht auch sein Bild (gleiche Regel wie bei den Profilen, Gäste nur ihre freigegebenen Kontakte).
 const AVATAR_BUCKET = 'avatars'
@@ -15074,7 +15074,7 @@ startAvatarObserver()
 function openAvatarEditor() {
   if (!currentUser || document.getElementById('avatar-overlay')) return
   const S = 260   // Größe des Ausschnitts auf dem Bildschirm
-  const OUT = 256 // Größe des gespeicherten Bildes
+  const OUT = 512 // Größe des gespeicherten Bildes (scharf auch groß und auf Handys mit hoher Auflösung)
   const myId = currentUser.id
   const myName = (profileCache[myId] && profileCache[myId].name) || (currentProfile && currentProfile.display_name) || ''
 
@@ -15274,10 +15274,13 @@ function openAvatarEditor() {
       out.width = out.height = OUT
       const k = OUT / S
       const s = scale()
-      out.getContext('2d').drawImage(img, ox * k, oy * k, img.naturalWidth * s * k, img.naturalHeight * s * k)
+      const octx = out.getContext('2d')
+      octx.imageSmoothingEnabled = true
+      octx.imageSmoothingQuality = 'high'
+      octx.drawImage(img, ox * k, oy * k, img.naturalWidth * s * k, img.naturalHeight * s * k)
       const toBlob = (type, q) => new Promise(resolve => out.toBlob(resolve, type, q))
-      let blob = await toBlob('image/webp', 0.85)
-      if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg', 0.88)
+      let blob = await toBlob('image/webp', 0.93)
+      if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg', 0.93)
       if (!blob) throw new Error('Das Bild konnte nicht erstellt werden.')
 
       const up = await supabaseClient.storage.from(AVATAR_BUCKET).upload(myId, blob, { upsert: true, contentType: blob.type, cacheControl: '3600' })

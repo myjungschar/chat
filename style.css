@@ -7374,10 +7374,10 @@ body.admin-home .admin-card {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
-    height: 28px;
+    bottom: -2px;
+    height: 32px;
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent, var(--bg-panel));
+    background: linear-gradient(to bottom, transparent, var(--bg-panel) 85%);
     opacity: 0;
     transition: opacity 0.2s;
   }
@@ -7479,24 +7479,6 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 }
 
 /* ===== v2.0.20: Chatliste: auch oben ein weicher Übergang, sobald man nach unten gescrollt hat ===== */
-@media (max-width: 899.98px) {
-  #list-bereich .list-scroll::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 28px;
-    z-index: 2;
-    pointer-events: none;
-    background: linear-gradient(to top, transparent, var(--bg-panel));
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  #list-bereich .list-scroll.has-above::before {
-    opacity: 1;
-  }
-}
 
 /* Suchfeld: der blaue Rahmen liegt innen, damit er an den Seiten nicht vom Rand abgeschnitten wird */
 .chat-search-wrap input:focus-visible {
@@ -7546,8 +7528,9 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 .avatar-clickable { cursor: pointer; }
 .avatar-viewer { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .avatar-viewer-img {
-  width: min(78vw, 300px);
-  height: min(78vw, 300px);
+  width: min(86vw, 380px);
+  height: min(86vw, 380px);
+  background-size: cover;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -7570,4 +7553,22 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ===== v2.1.0: weicher Übergang oben in der Chatliste, auch am PC (unten reicht die Liste am PC bis zur Kante) ===== */
+#list-bereich .list-scroll::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 28px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(to top, transparent, var(--bg-panel) 85%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#list-bereich .list-scroll.has-above::before {
+  opacity: 1;
 }
