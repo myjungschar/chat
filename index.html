@@ -47,7 +47,7 @@
   </script>
 
   <!-- CSS & Supabase -->
-  <link rel="stylesheet" href="style.css?v=2.0.24">
+  <link rel="stylesheet" href="style.css?v=2.0.26">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
 
   <!-- Twemoji-Bibliothek: findet die Emojis im Text. Gezeichnet werden sie als Bilder (Noto Emoji 3D, siehe script.js),
@@ -331,6 +331,10 @@
           <h3 class="settings-group-title">Konto &amp; Sicherheit</h3>
           <div class="settings-group-body">
             <ul class="settings-menu">
+              <li onclick="openAvatarEditor()">
+                <span>Profilbild</span>
+                <span class="settings-arrow">›</span>
+              </li>
               <li onclick="openEmailChange()">
                 <span>E-Mail-Adresse ändern</span>
                 <span class="settings-arrow">›</span>
@@ -996,6 +1000,7 @@
       <p id="profile-birthday" class="profile-birthday" style="display: none;"></p>
       <div id="profile-rows" class="profile-rows"></div>
       <div class="modal-actions">
+        <button type="button" class="modal-cancel" id="profile-report-btn" style="display: none;" onclick="reportProfilePicture()">Profilbild melden</button>
         <button type="button" class="modal-cancel" onclick="closeProfileModal()">Schließen</button>
       </div>
     </div>
@@ -1047,6 +1052,6 @@
   </div>
 
   <!-- Die eigene JavaScript-Logik ganz unten -->
-  <script src="script.js?v=2.0.24"></script>
+  <script src="script.js?v=2.0.26"></script>
 </body>
 </html>

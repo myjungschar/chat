@@ -1193,7 +1193,7 @@ async function renderChatList() {
     const item = document.createElement('li')
     item.className = 'chat-list-item' + (isChatMuted('dm:' + id) ? ' muted' : '') + (hasBirthdayToday(id) ? ' birthday-row' : '')
     item.innerHTML = chatListItemHTML(
-      `<div class="chat-list-avatar${hasBirthdayToday(id) ? ' birthday' : ''}" style="background:${avatarColor(id)}">${initialsOf(name)}</div>`,
+      `<div class="chat-list-avatar${hasBirthdayToday(id) ? ' birthday' : ''}" data-uid="${id}" style="background:${avatarColor(id)}">${initialsOf(name)}</div>`,
       name || 'Ohne Namen',
       dmPreviews[id],
       unreadFor('dm:' + id),
@@ -1481,9 +1481,10 @@ async function loadProfileCache() {
       profileCache = {}
       data.forEach(p => {
         // active = false: eingeladen, aber Einladung noch nicht angenommen / noch kein Passwort gesetzt
-        profileCache[p.id] = { name: p.display_name, role: p.role, blocked: !!p.is_blocked, gender: p.gender, active: p.active !== false, birthdate: p.birthdate || null, color: p.color || null, invitedAt: p.invited_at || null, guest: !!p.is_guest }
+        profileCache[p.id] = { name: p.display_name, role: p.role, blocked: !!p.is_blocked, gender: p.gender, active: p.active !== false, birthdate: p.birthdate || null, color: p.color || null, invitedAt: p.invited_at || null, guest: !!p.is_guest, avatarV: p.avatar_v || null }
       })
       profilesLoaded = true
+      if (typeof applyAvatarImages === 'function') setTimeout(() => applyAvatarImages(document.body), 0)
       return true
     }
 
@@ -1502,7 +1503,7 @@ async function fetchProfileName(userId) {
     .single()
 
   if (data) {
-    profileCache[userId] = { name: data.display_name, role: data.role, blocked: !!data.is_blocked, gender: data.gender, birthdate: data.birthdate || null, color: data.color || null, guest: !!data.is_guest }
+    profileCache[userId] = { name: data.display_name, role: data.role, blocked: !!data.is_blocked, gender: data.gender, birthdate: data.birthdate || null, color: data.color || null, guest: !!data.is_guest, avatarV: data.avatar_v || null }
   }
 }
 
@@ -1751,7 +1752,7 @@ function buildPollCard(row, poll) {
   if (!isOwn) {
     const avatar = document.createElement('div')
     avatar.className = 'msg-avatar'
-    avatar.style.background = avatarColor(poll.created_by)
+    avatar.style.background = avatarColor(poll.created_by); avatar.dataset.uid = poll.created_by
     avatar.textContent = initialsOf(authorName)
     row.appendChild(avatar)
   }
@@ -2045,7 +2046,7 @@ function openPollVotersModal(optionText, userIds) {
       item.className = 'info-item'
       const avatar = document.createElement('div')
       avatar.className = 'info-avatar'
-      avatar.style.background = avatarColor(person.id)
+      avatar.style.background = avatarColor(person.id); avatar.dataset.uid = person.id
       avatar.textContent = initialsOf(person.name)
       const name = document.createElement('span')
       name.textContent = person.name
@@ -5389,7 +5390,7 @@ function renderMessage(msg) {
   if (!isOwn) {
     const avatar = document.createElement('div')
     avatar.className = 'msg-avatar'
-    avatar.style.background = avatarColor(msg.sender_id)
+    avatar.style.background = avatarColor(msg.sender_id); avatar.dataset.uid = msg.sender_id
     avatar.textContent = initialsOf(author)
     row.appendChild(avatar)
   }
@@ -5764,7 +5765,7 @@ function openMessageInfo(createdAt, senderId) {
 
       const avatar = document.createElement('div')
       avatar.className = 'info-avatar'
-      avatar.style.background = avatarColor(person.id)
+      avatar.style.background = avatarColor(person.id); avatar.dataset.uid = person.id
       avatar.textContent = initialsOf(person.name)
 
       const name = document.createElement('span')
@@ -5958,7 +5959,7 @@ function openReactionsModal(messageId) {
 
         const avatar = document.createElement('div')
         avatar.className = 'reaction-avatar'
-        avatar.style.background = avatarColor(u.user_id)
+        avatar.style.background = avatarColor(u.user_id); avatar.dataset.uid = u.user_id
         avatar.textContent = initialsOf(realName(u.user_id))
 
         const text = document.createElement('div')
@@ -8024,7 +8025,7 @@ function renderUserList() {
 
       const avatar = document.createElement('div')
       avatar.className = 'chat-list-avatar'
-      avatar.style.background = avatarColorOf(u.id, u)
+      avatar.style.background = avatarColorOf(u.id, u); avatar.dataset.uid = u.id
       avatar.textContent = initialsOf(u.display_name || '')
       row.appendChild(avatar)
 
@@ -8259,6 +8260,7 @@ function renderUserDetail(u) {
   box.innerHTML =
     section('identity', 'Name und E-Mail', '', identityBody) +
     section('gender', 'Geschlecht', genderText, genderBody) +
+    section('avatar', 'Profilbild', u.avatar_v ? 'Ja' : 'Keins', '<div id="avatar-admin-box"></div>') +
     section('guest', 'Gast-Konto', u.is_guest ? 'Ja' : 'Nein', '<div id="guest-box"></div>') +
     section('rights', 'Rechte', rightsText, rightsBody) +
     section('color', 'Profilfarbe', `<span class="admin-section-dot" style="background:${avatarColorOf(u.id, u)}"></span>`, colorBody) +
@@ -8289,6 +8291,7 @@ function renderUserDetail(u) {
   document.getElementById('user-group-switch').addEventListener('click', () => setGroupCreateAllowed(u, groupCreateBlockedIds.has(u.id)))
   setupAdminIdentity(u)
   setupGuestSection(u)
+  setupAvatarAdmin(u)
   box.querySelectorAll('.color-swatch').forEach(btn => {
     btn.addEventListener('click', () => setUserColor(u, btn.dataset.color))
   })
@@ -11115,7 +11118,7 @@ function addGroupPickItem(list, id) {
 
   const avatar = document.createElement('div')
   avatar.className = 'reaction-avatar'
-  avatar.style.background = avatarColor(id)
+  avatar.style.background = avatarColor(id); avatar.dataset.uid = id
   avatar.textContent = initialsOf(info.name || '')
 
   const name = document.createElement('span')
@@ -11271,7 +11274,7 @@ function askPickNewAdmin(group, candidateIds) {
       check.textContent = '✓'
       const avatar = document.createElement('div')
       avatar.className = 'reaction-avatar'
-      avatar.style.background = avatarColor(id)
+      avatar.style.background = avatarColor(id); avatar.dataset.uid = id
       avatar.textContent = initialsOf(nameOf(id))
       const name = document.createElement('span')
       name.className = 'reactions-item-name'
@@ -12206,7 +12209,7 @@ function openFeedbackThread(item, host) {
     const headAvatar = document.createElement('div')
     headAvatar.className = 'fb-thread-avatar'
     if (admin) {
-      headAvatar.style.background = avatarColor(item.user_id)
+      headAvatar.style.background = avatarColor(item.user_id); headAvatar.dataset.uid = item.user_id
       headAvatar.textContent = initialsOf(personName)
     } else {
       headAvatar.textContent = 'A'
@@ -12425,7 +12428,7 @@ async function openBirthdayList() {
       row.className = 'pending-invite-row birthday-list-row' + (person.days === 0 ? ' today' : '')
       const avatar = document.createElement('div')
       avatar.className = 'chat-list-avatar'
-      avatar.style.background = avatarColorOf(person.id, person.info)
+      avatar.style.background = avatarColorOf(person.id, person.info); avatar.dataset.uid = person.id
       avatar.textContent = initialsOf(person.name)
 
       const text = document.createElement('div')
@@ -12494,7 +12497,7 @@ async function openPendingInvites() {
       row.className = 'pending-invite-row'
       const avatar = document.createElement('div')
       avatar.className = 'chat-list-avatar'
-      avatar.style.background = avatarColorOf(person.id, person.info)
+      avatar.style.background = avatarColorOf(person.id, person.info); avatar.dataset.uid = person.id
       avatar.textContent = initialsOf(person.name)
       const text = document.createElement('div')
       text.className = 'pending-invite-text'
@@ -13746,7 +13749,7 @@ function openProfile(userId) {
   const name = info.name || 'Ohne Namen'
 
   const avatar = document.getElementById('profile-avatar')
-  avatar.style.background = avatarColor(userId)
+  avatar.style.background = avatarColor(userId); avatar.dataset.uid = userId
   avatar.textContent = initialsOf(name)
   avatar.classList.toggle('birthday', hasBirthdayToday(userId))
   document.getElementById('profile-name').textContent = name + birthdayMark(userId)
@@ -13755,7 +13758,30 @@ function openProfile(userId) {
   if (hasBirthdayToday(userId)) pill.textContent = '🎉 Hat heute Geburtstag'
 
   fillProfileInfo(document.getElementById('profile-rows'), userId, myRequest)
+  // Profilbild melden: nur bei fremden Personen mit Bild, und nicht als Admin
+  profileReportTarget = userId
+  const reportBtn = document.getElementById('profile-report-btn')
+  if (reportBtn) reportBtn.style.display = (!!avatarVersionOf(userId) && currentUser && userId !== currentUser.id && !isAdmin()) ? '' : 'none'
   document.getElementById('profile-modal').style.display = 'flex'
+}
+
+// Ein unpassendes Profilbild melden: landet bei der Verwaltung unter "Rückmeldungen", der Admin kann das Bild dort entfernen
+let profileReportTarget = null
+async function reportProfilePicture() {
+  const id = profileReportTarget
+  if (!id || !currentUser) return
+  const name = (profileCache[id] && profileCache[id].name) || 'Unbekannt'
+  if (!(await askConfirm('Das Profilbild von ' + name + ' dem Admin melden?', { okText: 'Melden', cancelText: 'Abbrechen' }))) return
+  const { error } = await supabaseClient.rpc('send_feedback', {
+    p_kind: 'problem',
+    p_person_name: null,
+    p_person_email: null,
+    p_message: 'Profilbild gemeldet: ' + name + ' (Nutzer-ID ' + id + ')'
+  })
+  if (error) { showToast(error.message || 'Melden hat nicht geklappt.'); return }
+  showToast('Danke, der Admin schaut sich das Bild an.', 'success')
+  const btn = document.getElementById('profile-report-btn')
+  if (btn) btn.style.display = 'none'
 }
 
 async function loadProfileEmail(userId, myRequest, el) {
@@ -13823,7 +13849,7 @@ function renderMembersList() {
 
     const avatar = document.createElement('div')
     avatar.className = 'reaction-avatar' + (hasBirthdayToday(id) ? ' birthday' : '')
-    avatar.style.background = avatarColor(id)
+    avatar.style.background = avatarColor(id); avatar.dataset.uid = id
     avatar.textContent = initialsOf(name)
 
     const text = document.createElement('div')
@@ -14938,3 +14964,347 @@ try {
 } catch (e) { /* egal */ }
 window.scrollTo(0, 0)
 ;[100, 600, 1500].forEach(ms => setTimeout(() => { window.scrollTo(0, 0); updateAppHeight() }, ms))
+
+
+// ===== Profilbilder =====
+// Jede Person hat höchstens ein Bild, rund zugeschnitten und auf 256 x 256 Pixel verkleinert (meist 15 bis 30 KB). Es liegt in einem
+// privaten Speicher ("avatars") unter der eigenen Nutzer-ID und wird beim Ändern überschrieben: der Speicher wächst also nicht.
+// Wer ein Profil sehen darf, sieht auch sein Bild (gleiche Regel wie bei den Profilen, Gäste nur ihre freigegebenen Kontakte).
+const AVATAR_BUCKET = 'avatars'
+const AVATAR_URL_TTL = 60 * 60 * 24 * 365 // Sekunden: so lange gilt ein Bild-Link; derselbe Link lässt den Browser das Bild zwischenspeichern
+let avatarUrlCache = {}        // id -> { u: Link, e: gültig bis }
+let avatarCacheOwner = null
+const avatarFailed = new Set() // Bilder, deren Link nicht zu bekommen war (nicht ständig neu versuchen)
+const avatarPending = new Set()
+let avatarTimer = null
+
+function loadAvatarUrlCache() {
+  if (!currentUser || avatarCacheOwner === currentUser.id) return
+  avatarCacheOwner = currentUser.id
+  try { avatarUrlCache = JSON.parse(localStorage.getItem('avatarUrls:' + currentUser.id) || '{}') || {} } catch (e) { avatarUrlCache = {} }
+}
+
+function saveAvatarUrlCache() {
+  try { localStorage.setItem('avatarUrls:' + currentUser.id, JSON.stringify(avatarUrlCache)) } catch (e) { /* egal */ }
+}
+
+function avatarVersionOf(id) {
+  const p = profileCache[id]
+  return p && p.avatarV ? p.avatarV : null
+}
+
+function avatarSrcFor(id) {
+  loadAvatarUrlCache()
+  const v = avatarVersionOf(id)
+  const c = avatarUrlCache[id]
+  if (!v || !c || c.e < Date.now() + 7 * 86400000) return null
+  return c.u + (c.u.includes('?') ? '&' : '?') + 'v=' + v // "v" sorgt dafür, dass ein neues Bild nicht aus dem Zwischenspeicher kommt
+}
+
+function applyAvatarImages(root) {
+  if (!currentUser || !root || !root.querySelectorAll) return
+  const els = []
+  if (root.matches && root.matches('[data-uid]')) els.push(root)
+  root.querySelectorAll('[data-uid]').forEach(e => els.push(e))
+  els.forEach(el => {
+    const id = el.dataset.uid
+    if (!avatarVersionOf(id)) {
+      if (el.classList.contains('has-photo')) {
+        el.classList.remove('has-photo')
+        el.style.backgroundImage = ''
+        delete el.dataset.avatarSrc
+      }
+      return
+    }
+    const src = avatarSrcFor(id)
+    if (src) {
+      if (el.dataset.avatarSrc !== src) {
+        el.style.backgroundImage = 'url("' + src + '")'
+        el.classList.add('has-photo')
+        el.dataset.avatarSrc = src
+      }
+    } else if (!avatarFailed.has(id)) {
+      avatarPending.add(id)
+      if (!avatarTimer) avatarTimer = setTimeout(fetchAvatarUrls, 60)
+    }
+  })
+}
+
+async function fetchAvatarUrls() {
+  avatarTimer = null
+  const ids = Array.from(avatarPending)
+  avatarPending.clear()
+  if (ids.length === 0 || !currentUser) return
+  const { data, error } = await supabaseClient.storage.from(AVATAR_BUCKET).createSignedUrls(ids, AVATAR_URL_TTL)
+  if (!error && data) {
+    data.forEach(row => {
+      if (row.signedUrl && !row.error) avatarUrlCache[row.path] = { u: row.signedUrl, e: Date.now() + AVATAR_URL_TTL * 1000 }
+    })
+    saveAvatarUrlCache()
+  }
+  ids.forEach(id => { if (!avatarUrlCache[id]) avatarFailed.add(id) })
+  applyAvatarImages(document.body)
+}
+
+// Alles, was neu auf der Seite erscheint (oder dessen data-uid sich ändert), bekommt sein Bild
+function startAvatarObserver() {
+  if (!('MutationObserver' in window) || !document.body) return
+  const pending = new Set()
+  let scheduled = false
+  new MutationObserver(mutations => {
+    mutations.forEach(m => {
+      if (m.type === 'attributes') pending.add(m.target)
+      else m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n) })
+    })
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      pending.forEach(n => { if (n.isConnected) applyAvatarImages(n) })
+      pending.clear()
+    })
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-uid'] })
+}
+startAvatarObserver()
+
+// Einstellungen -> Profilbild: Foto wählen, Ausschnitt verschieben und vergrößern, speichern
+function openAvatarEditor() {
+  if (!currentUser || document.getElementById('avatar-overlay')) return
+  const S = 260   // Größe des Ausschnitts auf dem Bildschirm
+  const OUT = 256 // Größe des gespeicherten Bildes
+  const myId = currentUser.id
+  const myName = (profileCache[myId] && profileCache[myId].name) || (currentProfile && currentProfile.display_name) || ''
+
+  const overlay = document.createElement('div')
+  overlay.className = 'confirm-overlay'
+  overlay.id = 'avatar-overlay'
+  const dialog = document.createElement('div')
+  dialog.className = 'confirm-dialog avatar-dialog'
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('aria-modal', 'true')
+
+  const heading = document.createElement('p')
+  heading.className = 'audio-name-heading'
+  heading.textContent = 'Profilbild'
+
+  const frame = document.createElement('div')
+  frame.className = 'avatar-crop'
+  frame.style.width = frame.style.height = S + 'px'
+  const current = document.createElement('div')
+  current.className = 'avatar-crop-current'
+  current.dataset.uid = myId
+  current.style.background = avatarColor(myId)
+  current.textContent = initialsOf(myName)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = S
+  canvas.style.display = 'none'
+  frame.append(current, canvas)
+
+  const zoom = document.createElement('input')
+  zoom.type = 'range'
+  zoom.min = '1'
+  zoom.max = '4'
+  zoom.step = '0.01'
+  zoom.value = '1'
+  zoom.className = 'avatar-zoom'
+  zoom.disabled = true
+  zoom.setAttribute('aria-label', 'Vergrößern')
+
+  const hint = document.createElement('p')
+  hint.className = 'guest-suggest-hint'
+  hint.textContent = 'Wähle ein Foto. Verschiebe den Ausschnitt mit dem Finger und vergrößere mit dem Regler.'
+
+  const fileInput = document.createElement('input')
+  fileInput.type = 'file'
+  fileInput.accept = 'image/*'
+  fileInput.style.display = 'none'
+
+  const pickBtn = document.createElement('button')
+  pickBtn.type = 'button'
+  pickBtn.className = 'confirm-cancel'
+  pickBtn.textContent = 'Foto wählen'
+  const hasAvatar = !!avatarVersionOf(myId)
+  const removeBtn = document.createElement('button')
+  removeBtn.type = 'button'
+  removeBtn.className = 'confirm-cancel'
+  removeBtn.textContent = 'Bild entfernen'
+  removeBtn.style.display = hasAvatar ? '' : 'none'
+
+  const buttons = document.createElement('div')
+  buttons.className = 'confirm-buttons'
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.className = 'confirm-cancel'
+  cancel.textContent = 'Schließen'
+  const save = document.createElement('button')
+  save.type = 'button'
+  save.className = 'confirm-ok'
+  save.textContent = 'Speichern'
+  save.disabled = true
+  buttons.append(cancel, save)
+
+  const topRow = document.createElement('div')
+  topRow.className = 'avatar-actions'
+  topRow.append(pickBtn, removeBtn)
+
+  dialog.append(heading, frame, zoom, hint, topRow, buttons, fileInput)
+  overlay.appendChild(dialog)
+  document.body.appendChild(overlay)
+
+  // Zuschnitt: img = gewähltes Foto; s = Maßstab; (ox, oy) = linke obere Ecke des Fotos im Ausschnitt
+  let img = null, base = 1, ox = 0, oy = 0
+  const ctx = canvas.getContext('2d')
+  const scale = () => base * parseFloat(zoom.value)
+  const clamp = () => {
+    const s = scale()
+    ox = Math.min(0, Math.max(S - img.naturalWidth * s, ox))
+    oy = Math.min(0, Math.max(S - img.naturalHeight * s, oy))
+  }
+  const draw = () => {
+    if (!img) return
+    const s = scale()
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 0, S, S)
+    ctx.drawImage(img, ox, oy, img.naturalWidth * s, img.naturalHeight * s)
+  }
+
+  const close = () => { overlay.remove(); if (img && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src) }
+  cancel.addEventListener('click', close)
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close() })
+  pickBtn.addEventListener('click', () => fileInput.click())
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0]
+    if (!file) return
+    const next = new Image()
+    next.onload = () => {
+      if (img && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src)
+      img = next
+      base = Math.max(S / img.naturalWidth, S / img.naturalHeight)
+      zoom.value = '1'
+      zoom._last = 1
+      ox = (S - img.naturalWidth * base) / 2
+      oy = (S - img.naturalHeight * base) / 2
+      current.style.display = 'none'
+      canvas.style.display = ''
+      zoom.disabled = false
+      save.disabled = false
+      draw()
+    }
+    next.onerror = () => showToast('Dieses Foto kann ich nicht öffnen. Nimm ein JPG- oder PNG-Foto.')
+    next.src = URL.createObjectURL(file)
+  })
+
+  // Verschieben mit dem Finger oder der Maus
+  let dragging = false, lastX = 0, lastY = 0
+  frame.addEventListener('pointerdown', (e) => {
+    if (!img) return
+    dragging = true
+    lastX = e.clientX
+    lastY = e.clientY
+    frame.setPointerCapture(e.pointerId)
+  })
+  frame.addEventListener('pointermove', (e) => {
+    if (!dragging || !img) return
+    ox += e.clientX - lastX
+    oy += e.clientY - lastY
+    lastX = e.clientX
+    lastY = e.clientY
+    clamp()
+    draw()
+  })
+  const stopDrag = () => { dragging = false }
+  frame.addEventListener('pointerup', stopDrag)
+  frame.addEventListener('pointercancel', stopDrag)
+  zoom.addEventListener('input', () => {
+    if (!img) return
+    // Die Mitte des Ausschnitts bleibt beim Vergrößern an ihrer Stelle
+    const old = base * (zoom._last || 1)
+    const cx = (S / 2 - ox) / old
+    const cy = (S / 2 - oy) / old
+    const s = scale()
+    ox = S / 2 - cx * s
+    oy = S / 2 - cy * s
+    zoom._last = parseFloat(zoom.value)
+    clamp()
+    draw()
+  })
+
+  save.addEventListener('click', async () => {
+    if (!img) return
+    save.disabled = true
+    save.textContent = 'Speichert …'
+    try {
+      const out = document.createElement('canvas')
+      out.width = out.height = OUT
+      const k = OUT / S
+      const s = scale()
+      out.getContext('2d').drawImage(img, ox * k, oy * k, img.naturalWidth * s * k, img.naturalHeight * s * k)
+      const toBlob = (type, q) => new Promise(resolve => out.toBlob(resolve, type, q))
+      let blob = await toBlob('image/webp', 0.85)
+      if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg', 0.88)
+      if (!blob) throw new Error('Das Bild konnte nicht erstellt werden.')
+
+      const up = await supabaseClient.storage.from(AVATAR_BUCKET).upload(myId, blob, { upsert: true, contentType: blob.type, cacheControl: '3600' })
+      if (up.error) throw up.error
+      const { data: version, error } = await supabaseClient.rpc('set_my_avatar', { p_has: true })
+      if (error) throw error
+      setMyAvatarVersion(version)
+      showToast('Profilbild gespeichert.', 'success')
+      close()
+    } catch (e) {
+      console.error('Profilbild speichern:', e)
+      showToast('Speichern hat nicht geklappt: ' + ((e && e.message) || 'Unbekannter Fehler'))
+      save.disabled = false
+      save.textContent = 'Speichern'
+    }
+  })
+
+  removeBtn.addEventListener('click', async () => {
+    if (!(await askConfirm('Dein Profilbild entfernen?', { okText: 'Entfernen', cancelText: 'Abbrechen' }))) return
+    await supabaseClient.storage.from(AVATAR_BUCKET).remove([myId])
+    const { error } = await supabaseClient.rpc('set_my_avatar', { p_has: false })
+    if (error) { showToast('Entfernen hat nicht geklappt: ' + error.message); return }
+    setMyAvatarVersion(null)
+    showToast('Profilbild entfernt.', 'success')
+    close()
+  })
+}
+
+function setMyAvatarVersion(version) {
+  const id = currentUser.id
+  if (profileCache[id]) profileCache[id].avatarV = version || null
+  if (currentProfile) currentProfile.avatar_v = version || null
+  delete avatarUrlCache[id]
+  avatarFailed.delete(id)
+  saveAvatarUrlCache()
+  applyAvatarImages(document.body)
+}
+
+// Admin: ein unpassendes Profilbild entfernen (im Bereich "Profilbild" der Nutzerseite)
+function setupAvatarAdmin(user) {
+  const box = document.getElementById('avatar-admin-box')
+  if (!box || !isAdmin()) return
+  box.innerHTML = ''
+  const info = document.createElement('p')
+  info.className = 'settings-hint'
+  info.textContent = user.avatar_v ? 'Diese Person hat ein Profilbild.' : 'Diese Person hat kein Profilbild.'
+  box.appendChild(info)
+  if (!user.avatar_v) return
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'confirm-cancel'
+  btn.textContent = 'Profilbild entfernen'
+  btn.addEventListener('click', async () => {
+    if (!(await askConfirm('Das Profilbild dieser Person entfernen?', { okText: 'Entfernen', cancelText: 'Abbrechen' }))) return
+    await supabaseClient.storage.from(AVATAR_BUCKET).remove([user.id])
+    const { error } = await supabaseClient.rpc('admin_remove_avatar', { p_user_id: user.id })
+    if (error) { showToast('Fehler: ' + error.message); return }
+    user.avatar_v = null
+    if (profileCache[user.id]) profileCache[user.id].avatarV = null
+    applyAvatarImages(document.body)
+    setupAvatarAdmin(user)
+    showToast('Profilbild entfernt.', 'success')
+  })
+  box.appendChild(btn)
+}
