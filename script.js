@@ -13752,6 +13752,9 @@ function openProfile(userId) {
   avatar.style.background = avatarColor(userId); avatar.dataset.uid = userId
   avatar.textContent = initialsOf(name)
   avatar.classList.toggle('birthday', hasBirthdayToday(userId))
+  avatar.classList.add('avatar-clickable')
+  avatar.title = 'Bild ansehen'
+  avatar.onclick = () => openAvatarViewer(userId)
   document.getElementById('profile-name').textContent = name + birthdayMark(userId)
   const pill = document.getElementById('profile-birthday')
   pill.style.display = hasBirthdayToday(userId) ? '' : 'none'
@@ -15109,10 +15112,23 @@ function openAvatarEditor() {
   zoom.className = 'avatar-zoom'
   zoom.disabled = true
   zoom.setAttribute('aria-label', 'Vergrößern')
+  const minusBtn = document.createElement('button')
+  minusBtn.type = 'button'
+  minusBtn.className = 'avatar-zoom-btn'
+  minusBtn.textContent = '−'
+  minusBtn.setAttribute('aria-label', 'Verkleinern')
+  const plusBtn = document.createElement('button')
+  plusBtn.type = 'button'
+  plusBtn.className = 'avatar-zoom-btn'
+  plusBtn.textContent = '+'
+  plusBtn.setAttribute('aria-label', 'Vergrößern')
+  const zoomRow = document.createElement('div')
+  zoomRow.className = 'avatar-zoom-row'
+  zoomRow.append(minusBtn, zoom, plusBtn)
 
   const hint = document.createElement('p')
   hint.className = 'guest-suggest-hint'
-  hint.textContent = 'Wähle ein Foto. Verschiebe den Ausschnitt mit dem Finger und vergrößere mit dem Regler.'
+  hint.textContent = 'Wähle ein Foto. Verschiebe den Ausschnitt mit dem Finger und vergrößere mit dem Regler, mit + und − oder mit zwei Fingern.'
 
   const fileInput = document.createElement('input')
   fileInput.type = 'file'
@@ -15147,7 +15163,7 @@ function openAvatarEditor() {
   topRow.className = 'avatar-actions'
   topRow.append(pickBtn, removeBtn)
 
-  dialog.append(heading, frame, zoom, hint, topRow, buttons, fileInput)
+  dialog.append(heading, frame, zoomRow, hint, topRow, buttons, fileInput)
   overlay.appendChild(dialog)
   document.body.appendChild(overlay)
 
@@ -15182,7 +15198,6 @@ function openAvatarEditor() {
       img = next
       base = Math.max(S / img.naturalWidth, S / img.naturalHeight)
       zoom.value = '1'
-      zoom._last = 1
       ox = (S - img.naturalWidth * base) / 2
       oy = (S - img.naturalHeight * base) / 2
       current.style.display = 'none'
@@ -15195,40 +15210,60 @@ function openAvatarEditor() {
     next.src = URL.createObjectURL(file)
   })
 
-  // Verschieben mit dem Finger oder der Maus
-  let dragging = false, lastX = 0, lastY = 0
-  frame.addEventListener('pointerdown', (e) => {
+  // Vergrößern: Regler, Plus/Minus, Mausrad oder mit zwei Fingern; die Mitte des Ausschnitts bleibt dabei an ihrer Stelle
+  const setZoom = (z) => {
     if (!img) return
-    dragging = true
-    lastX = e.clientX
-    lastY = e.clientY
-    frame.setPointerCapture(e.pointerId)
-  })
-  frame.addEventListener('pointermove', (e) => {
-    if (!dragging || !img) return
-    ox += e.clientX - lastX
-    oy += e.clientY - lastY
-    lastX = e.clientX
-    lastY = e.clientY
-    clamp()
-    draw()
-  })
-  const stopDrag = () => { dragging = false }
-  frame.addEventListener('pointerup', stopDrag)
-  frame.addEventListener('pointercancel', stopDrag)
-  zoom.addEventListener('input', () => {
-    if (!img) return
-    // Die Mitte des Ausschnitts bleibt beim Vergrößern an ihrer Stelle
-    const old = base * (zoom._last || 1)
+    z = Math.min(4, Math.max(1, z))
+    const old = scale()
     const cx = (S / 2 - ox) / old
     const cy = (S / 2 - oy) / old
-    const s = scale()
-    ox = S / 2 - cx * s
-    oy = S / 2 - cy * s
-    zoom._last = parseFloat(zoom.value)
+    zoom.value = String(z)
+    const s2 = scale()
+    ox = S / 2 - cx * s2
+    oy = S / 2 - cy * s2
+    clamp()
+    draw()
+  }
+  zoom.addEventListener('input', () => setZoom(parseFloat(zoom.value)))
+  minusBtn.addEventListener('click', () => setZoom(parseFloat(zoom.value) - 0.25))
+  plusBtn.addEventListener('click', () => setZoom(parseFloat(zoom.value) + 0.25))
+  frame.addEventListener('wheel', (e) => {
+    if (!img) return
+    e.preventDefault()
+    setZoom(parseFloat(zoom.value) * (e.deltaY < 0 ? 1.08 : 1 / 1.08))
+  }, { passive: false })
+
+  // Verschieben mit einem Finger oder der Maus, Vergrößern mit zwei Fingern
+  const pointers = new Map()
+  let pinchStart = 0, pinchZoom = 1
+  frame.addEventListener('pointerdown', (e) => {
+    if (!img) return
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    frame.setPointerCapture(e.pointerId)
+    if (pointers.size === 2) {
+      const [p, q] = Array.from(pointers.values())
+      pinchStart = Math.hypot(p.x - q.x, p.y - q.y) || 1
+      pinchZoom = parseFloat(zoom.value)
+    }
+  })
+  frame.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId)
+    if (!prev || !img) return
+    if (pointers.size >= 2) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      const [p, q] = Array.from(pointers.values())
+      setZoom(pinchZoom * (Math.hypot(p.x - q.x, p.y - q.y) / pinchStart))
+      return
+    }
+    ox += e.clientX - prev.x
+    oy += e.clientY - prev.y
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     clamp()
     draw()
   })
+  const endPointer = (e) => { pointers.delete(e.pointerId) }
+  frame.addEventListener('pointerup', endPointer)
+  frame.addEventListener('pointercancel', endPointer)
 
   save.addEventListener('click', async () => {
     if (!img) return
@@ -15307,4 +15342,59 @@ function setupAvatarAdmin(user) {
     showToast('Profilbild entfernt.', 'success')
   })
   box.appendChild(btn)
+}
+
+
+// Profilbild groß ansehen (von mir oder anderen); bei mir gleich mit "Bild ändern"
+function openAvatarViewer(userId) {
+  if (!userId || !currentUser || document.getElementById('avatar-viewer-overlay')) return
+  const mine = userId === currentUser.id
+  const info = profileCache[userId] || {}
+  const name = info.name || (mine && currentProfile && currentProfile.display_name) || ''
+
+  const overlay = document.createElement('div')
+  overlay.className = 'confirm-overlay'
+  overlay.id = 'avatar-viewer-overlay'
+  const dialog = document.createElement('div')
+  dialog.className = 'confirm-dialog avatar-viewer'
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('aria-modal', 'true')
+
+  const big = document.createElement('div')
+  big.className = 'avatar-viewer-img'
+  big.style.background = avatarColor(userId)
+  big.dataset.uid = userId
+  big.textContent = initialsOf(name)
+
+  const label = document.createElement('p')
+  label.className = 'avatar-viewer-name'
+  label.textContent = name
+  const noPhoto = document.createElement('p')
+  noPhoto.className = 'guest-suggest-hint'
+  noPhoto.style.textAlign = 'center'
+  noPhoto.textContent = avatarVersionOf(userId) ? '' : (mine ? 'Du hast noch kein Profilbild.' : 'Diese Person hat kein Profilbild.')
+  noPhoto.style.display = noPhoto.textContent ? '' : 'none'
+
+  const buttons = document.createElement('div')
+  buttons.className = 'confirm-buttons'
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.className = 'confirm-cancel'
+  closeBtn.textContent = 'Schließen'
+  buttons.appendChild(closeBtn)
+  const close = () => overlay.remove()
+  closeBtn.addEventListener('click', close)
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close() })
+  if (mine) {
+    const edit = document.createElement('button')
+    edit.type = 'button'
+    edit.className = 'confirm-ok'
+    edit.textContent = avatarVersionOf(userId) ? 'Bild ändern' : 'Bild hinzufügen'
+    edit.addEventListener('click', () => { close(); openAvatarEditor() })
+    buttons.appendChild(edit)
+  }
+
+  dialog.append(big, label, noPhoto, buttons)
+  overlay.appendChild(dialog)
+  document.body.appendChild(overlay)
 }

@@ -7535,3 +7535,39 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 .avatar-zoom { width: 80%; }
 .avatar-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .avatar-dialog .guest-suggest-hint { text-align: center; }
+
+/* ===== v2.0.27: Profilbild ansehen, Regler, nicht markierbar ===== */
+/* Die Buchstaben hinter einem Profilbild lassen sich nicht mehr markieren (sonst schimmern sie beim Doppelklick durch) */
+[data-uid] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.avatar-clickable { cursor: pointer; }
+.avatar-viewer { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.avatar-viewer-img {
+  width: min(78vw, 300px);
+  height: min(78vw, 300px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 96px;
+  font-weight: 700;
+  color: var(--text-on-accent);
+}
+.avatar-viewer-name { font-size: 18px; font-weight: 600; text-align: center; margin: 0; }
+.avatar-zoom-row { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; }
+.avatar-zoom { flex: 1; max-width: 190px; accent-color: var(--accent); height: 28px; }
+.avatar-zoom-btn {
+  width: 36px !important;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
