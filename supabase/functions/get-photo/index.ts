@@ -2,7 +2,8 @@
 // Aufruf: GET ...?id=<Drive-ID> mit dem Zugriffs-Token der Person.
 // Regeln wie bei den Chats: Hauptgruppe alle, Jungs/Mädchen nur die jeweilige Gruppe, eigene Gruppen nur deren Mitglieder,
 // Einzelchat nur die zwei. Steht die Datei in mehreren Nachrichten (weitergeleitet), reicht eine davon.
-// Der Admin liest keine Chats: er bekommt nur Fotos, die in einer noch offenen Meldung (message_reports) hängen.
+// Grundregel: der Admin darf KEINE Chat-Inhalte lesen. Ausnahme bleibt nur eine offene Meldung (message_reports) -
+// das war schon vor "Chats lesen" so und ist nötig, damit der Admin gemeldete Fotos prüfen kann.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const cors = {
@@ -67,7 +68,8 @@ Deno.serve(async (req) => {
     let contentType = 'image/jpeg'
 
     if (isAdmin) {
-      // Nur ein Foto aus einer offenen Meldung (Foto oder Vorschau)
+      // Admin liest grundsätzlich keine Chat-Inhalte: nur ein Foto aus einer offenen Meldung darf er sehen,
+      // damit er gemeldete Fotos prüfen kann. Sonst kein Zugriff, egal zu welcher Nachricht die Datei gehört.
       const { data: reportRows } = await admin
         .from('message_reports')
         .select('id')
