@@ -1384,8 +1384,10 @@ async function openConversation(title) {
   listenForNewMessages()
   startPollListening()
   startPinListening()
-  // Am PC bleibt die Liste sichtbar: Ungelesen-Zähler dort nach dem Markieren auffrischen
-  markCurrentRoomRead().then(() => { if (isSplitView()) renderChatList() })
+  // Liste danach immer auffrischen (nicht nur am PC): sonst bleibt der Ungelesen-Kreis in der Liste stehen,
+  // bis man sie das nächste Mal öffnet - vor allem beim direkten Öffnen über eine Benachrichtigung auffällig,
+  // weil die Liste dort schon VOR dem Markieren einmal mit dem alten Stand gezeichnet wurde.
+  markCurrentRoomRead().then(() => renderChatList())
   loadPeerMarks() // Häkchen (Einzelchat und Gruppe), muss nicht abgewartet werden
   if (desktopQuery.matches && !isAdmin()) placeCaretAtEnd(document.getElementById('message-input')) // Cursor hinter einen gespeicherten Entwurf
 }
@@ -11325,6 +11327,18 @@ function askPickNewAdmin(group, candidateIds) {
 // Admin bestimmen. Geht das letzte Mitglied, wird die Gruppe gelöscht (das macht die Datenbankfunktion).
 async function leaveCurrentGroup() {
   const group = currentRoom && currentRoom.groupId ? chatGroups[currentRoom.groupId] : null
+  if (!group) return
+  closeMembersModal()
+  await leaveGroupById(group.id)
+}
+
+// Aus dem Kontextmenü der Chatliste: dieselbe Logik, aber für eine Gruppe, die gerade nicht offen sein muss.
+async function leaveGroupFromList(groupId) {
+  await leaveGroupById(groupId)
+}
+
+async function leaveGroupById(groupId) {
+  const group = chatGroups[groupId]
   if (!group || !currentUser) return
   const me = currentUser.id
   const others = customGroupMemberIds(group.id).filter(id => id !== me)
@@ -13316,8 +13330,11 @@ function chatMenuItemsFor(key) {
   if (key.startsWith('grp_')) {
     const groupId = key.slice(4)
     const group = chatGroups[groupId]
-    if (group && isGroupAdmin(group)) {
-      items.push({ label: 'Gruppe löschen', danger: true, run: () => deleteGroupFromList(groupId) })
+    if (group) {
+      items.push({ label: 'Gruppe verlassen', danger: true, run: () => leaveGroupFromList(groupId) })
+      if (isGroupAdmin(group)) {
+        items.push({ label: 'Gruppe löschen', danger: true, run: () => deleteGroupFromList(groupId) })
+      }
     }
   }
   return items
@@ -15388,6 +15405,14 @@ function openAvatarViewer(userId) {
   const close = () => overlay.remove()
   closeBtn.addEventListener('click', close)
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close() })
+  if (avatarVersionOf(userId)) {
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.className = 'confirm-cancel'
+    save.textContent = 'Foto speichern'
+    save.addEventListener('click', () => downloadAvatarPhoto(userId, name))
+    buttons.appendChild(save)
+  }
   if (mine) {
     const edit = document.createElement('button')
     edit.type = 'button'
@@ -15400,4 +15425,29 @@ function openAvatarViewer(userId) {
   dialog.append(big, label, noPhoto, buttons)
   overlay.appendChild(dialog)
   document.body.appendChild(overlay)
+}
+
+// Lädt das ganze (quadratische) Profilbild herunter - nicht nur den Kreis-Ausschnitt, den die App sonst überall zeigt.
+async function downloadAvatarPhoto(userId, name) {
+  try {
+    let src = avatarSrcFor(userId)
+    if (!src) {
+      const { data, error } = await supabaseClient.storage.from(AVATAR_BUCKET).createSignedUrls([userId], AVATAR_URL_TTL)
+      if (error || !data || !data[0] || !data[0].signedUrl) throw error || new Error('kein Link')
+      src = data[0].signedUrl
+    }
+    const res = await fetch(src)
+    if (!res.ok) throw new Error('Download fehlgeschlagen')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'profilbild-' + (name || userId).replace(/[^\w\-]+/g, '_') + '.jpg'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  } catch (e) {
+    showToast('Foto konnte nicht heruntergeladen werden.')
+  }
 }

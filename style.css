@@ -7531,7 +7531,9 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   width: min(86vw, 380px);
   height: min(86vw, 380px);
   background-size: cover;
-  border-radius: 50%;
+  /* Bewusst nicht kreisrund wie sonst überall: hier soll man das ganze (quadratische) Foto sehen, nicht nur
+     den Kreis-Ausschnitt, der sonst in der App verwendet wird. */
+  border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;

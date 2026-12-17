@@ -45,9 +45,12 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'JungscharChat'
   const options = {
     body: data.body || '',
-    // Passt diese beiden Pfade ggf. an, falls eure Icons anders heißen/liegen (siehe manifest.json)
-    icon: data.icon || 'favicon.svg',
-    badge: data.badge || 'favicon.svg',
+    // "icon" ist das große bunte Bild in der Benachrichtigung selbst (Android zeigt es im aufgeklappten Banner).
+    // "badge" ist das kleine Symbol oben in der Status-Leiste - Android nimmt davon NUR die Transparenz-Maske und
+    // malt den Rest einfarbig aus. Darum braucht "badge" ein eigenes, reines Weiß-auf-durchsichtig-Bild
+    // (notification-badge.png, "JC"-Schriftzug), sonst kommt dort nur ein weißes/leeres Viereck an.
+    icon: data.icon || 'apple-touch-icon.png',
+    badge: data.badge || 'notification-badge.png',
     tag: data.tag || 'jungschar-chat', // gleicher Chat -> ersetzt die vorherige Meldung statt zu stapeln
     renotify: true,
     data: { url: data.url || './', chatKey: data.chatKey || data.chat_key || null }
