@@ -7479,7 +7479,8 @@ function adminSections() {
       title: 'System',
       items: [
         { id: 'uploads', icon: '📁', title: 'Dateien senden', sub: 'Sperren, wenn Drive nicht geht', open: () => openAdminPane('Dateien senden', renderUploadsPane) },
-        { id: 'push', icon: '🔔', title: 'Benachrichtigungen', sub: 'Meldungen, Rückmeldungen, Anfragen', open: () => openAdminPane('Benachrichtigungen', renderAdminPushPane) }
+        { id: 'push', icon: '🔔', title: 'Benachrichtigungen', sub: 'Meldungen, Rückmeldungen, Anfragen', open: () => openAdminPane('Benachrichtigungen', renderAdminPushPane) },
+        { id: 'reload', icon: '🔄', title: 'App neu laden', sub: 'Holt die neueste Version', open: () => reloadApp() }
       ]
     }
   }
@@ -10398,6 +10399,10 @@ async function refreshPushToggleUI() {
     })
     return
   }
+  // Sofort den zuletzt gemerkten Stand zeigen: die Abfrage beim Browser unten dauert einen Moment,
+  // und ohne das sprang der Schalter bei jedem Öffnen sichtbar von "aus" auf "an"
+  const remembered = Notification.permission === 'granted' && localStorage.getItem(isAdmin() ? ADMIN_PUSH_FLAG : PUSH_DEVICE_FLAG) === '1'
+  toggles.forEach(toggle => { toggle.checked = remembered })
   const registration = await navigator.serviceWorker.getRegistration()
   const subscription = registration ? await registration.pushManager.getSubscription() : null
   const on = Notification.permission === 'granted' && !!subscription
@@ -15427,7 +15432,8 @@ function openAvatarViewer(userId) {
   document.body.appendChild(overlay)
 }
 
-// Lädt das ganze (quadratische) Profilbild herunter - nicht nur den Kreis-Ausschnitt, den die App sonst überall zeigt.
+// Speichert das ganze (quadratische) Profilbild als JPG - nicht nur den Kreis-Ausschnitt, den die App sonst überall zeigt.
+// Wie beim Foto-Speichern im Chat: am Handy über das Teilen-Menü ("Bild speichern" -> Galerie), sonst normaler Download.
 async function downloadAvatarPhoto(userId, name) {
   try {
     let src = avatarSrcFor(userId)
@@ -15438,16 +15444,40 @@ async function downloadAvatarPhoto(userId, name) {
     }
     const res = await fetch(src)
     if (!res.ok) throw new Error('Download fehlgeschlagen')
-    const blob = await res.blob()
+    let blob = await res.blob()
+    // Profilbilder liegen meist als WebP im Speicher; als JPG kann jede Galerie etwas damit anfangen
+    if (blob.type !== 'image/jpeg') {
+      try {
+        const bitmap = await createImageBitmap(blob)
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        canvas.getContext('2d').drawImage(bitmap, 0, 0)
+        const jpg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.93))
+        if (jpg) blob = jpg
+      } catch (e) { /* dann eben im ursprünglichen Format */ }
+    }
+    const ext = blob.type === 'image/webp' ? '.webp' : '.jpg'
+    const fileName = 'Profilbild_' + (String(name || '').replace(/[^\p{L}\p{N}]+/gu, '_') || 'Foto') + ext
+    try {
+      const file = new File([blob], fileName, { type: blob.type })
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] })
+        return
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return // Teilen-Menü wurde geschlossen
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'profilbild-' + (name || userId).replace(/[^\w\-]+/g, '_') + '.jpg'
+    a.download = fileName
     document.body.appendChild(a)
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 10000)
   } catch (e) {
+    console.error('Profilbild herunterladen:', e)
     showToast('Foto konnte nicht heruntergeladen werden.')
   }
 }

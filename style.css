@@ -7528,8 +7528,10 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
 .avatar-clickable { cursor: pointer; }
 .avatar-viewer { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .avatar-viewer-img {
-  width: min(86vw, 380px);
-  height: min(86vw, 380px);
+  /* Immer so breit wie das Fenster innen, damit das Quadrat nirgends über den Rand hinausragt */
+  width: 100%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
   background-size: cover;
   /* Bewusst nicht kreisrund wie sonst überall: hier soll man das ganze (quadratische) Foto sehen, nicht nur
      den Kreis-Ausschnitt, der sonst in der App verwendet wird. */
@@ -7541,6 +7543,9 @@ body.is-guest .chat-tab[data-tab="gruppen"] { display: none; }
   font-weight: 700;
   color: var(--text-on-accent);
 }
+.avatar-viewer { max-height: calc(100dvh - 30px); overflow-y: auto; }
+.avatar-viewer .confirm-buttons { flex-wrap: wrap; width: 100%; }
+.avatar-viewer .confirm-buttons button { flex: 1 1 auto; white-space: nowrap; }
 .avatar-viewer-name { font-size: 18px; font-weight: 600; text-align: center; margin: 0; }
 .avatar-zoom-row { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; }
 .avatar-zoom { flex: 1; max-width: 190px; accent-color: var(--accent); height: 28px; }
